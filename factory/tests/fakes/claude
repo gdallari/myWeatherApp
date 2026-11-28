@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Fake `claude -p`: emits realistic JSON so the dispatcher can be tested for free."""
+import json, os, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+if "--version" in args:
+    print("0.0.0 (fake)")
+    sys.exit(0)
+prompt = sys.stdin.read()
+schema = json.loads(args[args.index("--json-schema") + 1]) if "--json-schema" in args else None
+scenario = os.environ.get("FAKE_SCENARIO", "happy")
+log = Path(os.environ["FAKE_LOG"])
+model = args[args.index("--model") + 1]
+cap = float(args[args.index("--max-budget-usd") + 1])
+with log.open("a") as fh:
+    fh.write(json.dumps({"model": model, "cap": cap, "schema": bool(schema), "prompt": prompt,
+                         "tools": args[args.index("--allowedTools") + 1:]}) + "\n")
+
+props = (schema or {}).get("properties", {})
+data = None
+if "decision" in props:
+    data = {"decision": "reject" if scenario == "reject" else "accept",
+            "risk": "high" if scenario == "high" else "low",
+            "reasons": ["fake"], "scope_summary": "add feature.txt", "likely_files": [], "questions": []}
+elif "verdict" in props:
+    data = {"verdict": "approve", "findings": []}
+    if scenario == "review_once" and not (Path.cwd() / "reviewed.txt").exists():
+        data = {"verdict": "request_changes",
+                "findings": [{"severity": "major", "file": "feature.txt", "issue": "edge case"}]}
+elif "criteria" in props:
+    data = {"criteria": [{"id": "AC1", "met": scenario != "unmet", "evidence": "test_ac1 in feature"}]}
+else:  # implement / fix: edit the worktree
+    cwd = Path.cwd()
+    stage = "fix" if "FIX stage" in prompt else "implement"
+    if scenario == "protected":
+        (cwd / ".github").mkdir(exist_ok=True)
+        (cwd / ".github" / "evil.yml").write_text("x")
+    if scenario == "secret" or (scenario == "secret_once" and stage == "implement"):
+        (cwd / "settings.py").write_text('AWS_KEY = "' + "AKIA" + "QWERTYUIOPASDFGH" + '"\n')
+    if scenario == "secret_once" and stage == "fix":
+        (cwd / "settings.py").write_text('AWS_KEY = os.environ["AWS_KEY"]\n')
+    if scenario == "review_once" and stage == "fix":
+        (cwd / "reviewed.txt").write_text("fixed\n")
+    wrote = not (scenario == "gates_fail_once" and stage == "implement")
+    if wrote:
+        (cwd / "feature.txt").write_text("done\n" * (700 if scenario == "big" else 1))
+    no_test = scenario == "no_ac_test" or (scenario == "no_ac_test_once" and stage == "implement")
+    if wrote and not no_test:
+        (cwd / "tests").mkdir(exist_ok=True)
+        marker = "  # noqa: E501" if scenario == "suppression" else ""
+        (cwd / "tests" / "test_feature.py").write_text(
+            f"def test_ac1_feature_exists():{marker}\n    assert True\n")
+
+out = {"type": "result", "subtype": "success", "is_error": False, "num_turns": 2,
+       "duration_ms": 1000, "total_cost_usd": round(cap / 10, 4), "result": "done",
+       "modelUsage": {model: {"inputTokens": 100, "outputTokens": 50,
+                              "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}}}
+if data is not None:
+    out["structured_output"] = data
+print(json.dumps(out))

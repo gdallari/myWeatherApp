@@ -1,0 +1,47 @@
+name: Incidente
+description: Qualcosa non funziona in produzione. Prima si ripristina il servizio, poi si corregge la causa.
+title: "[incident] "
+labels: ["incident"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Ordine delle cose.** 1) Ripristina: rimetti in produzione l'ultima versione buona
+        (Actions > release > Run workflow, con la versione). 2) Scrivi qui cosa è successo.
+        3) Chiudi questa issue quando il servizio è tornato normale: la data di chiusura è il
+        tempo di ripristino. 4) Apri una *Factory task* con i criteri di accettazione che
+        impediscono il ripetersi, e collegala qui.
+  - type: textarea
+    id: what
+    attributes:
+      label: Cosa è successo
+      description: Cosa vedono gli utenti, da quando, come ce ne siamo accorti.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versione in produzione
+      description: Quella che risponde a GET /api/version (version e commit).
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impatto
+      options:
+        - Servizio non disponibile
+        - Funzione importante non utilizzabile
+        - Funzione secondaria degradata
+    validations:
+      required: true
+  - type: textarea
+    id: restore
+    attributes:
+      label: Come è stato ripristinato
+      description: Rollback a quale versione, oppure quale altra azione. Indica il request_id dei log utili.
+  - type: textarea
+    id: cause
+    attributes:
+      label: Causa e prevenzione
+      description: Perché i controlli non l'hanno fermato, e la Factory task aperta per impedirlo (#numero).

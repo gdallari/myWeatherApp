@@ -1,0 +1,58 @@
+name: deliver
+# Every commit of main becomes one image in the registry (ghcr.io/<owner>/<repo>:<commit>) and,
+# when a deploy is configured, goes to staging. The image is never rebuilt after this point:
+# release.yml gives it a version name and sends the same image to production.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One delivery at a time, in order: a newer commit waits, it never cancels a running deploy.
+concurrency:
+  group: deliver
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      # Short-lived identity of this workflow: what cosign signs the image with.
+      id-token: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The signature is off until a person sets the repository variable SIGN_IMAGE=true: it
+      # writes the name of the repository in a public log (docs/process.md).
+      - if: vars.SIGN_IMAGE == 'true'
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIGN_IMAGE: ${{ vars.SIGN_IMAGE }}
+        run: bash scripts/publish-image.sh
+
+  staging:
+    # Skipped until the project has written scripts/deploy.sh and set DEPLOY_ENABLED=true.
+    needs: image
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: staging
+      url: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Credentials of the platform: add them here as `env:` from the environment's secrets,
+      # better as short-lived OIDC credentials than as long-lived keys.
+      - env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: bash scripts/deploy.sh staging "$IMAGE"
+      - env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: bash scripts/verify-deploy.sh "$APP_URL" "$GITHUB_SHA"

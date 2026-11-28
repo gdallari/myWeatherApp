@@ -1,0 +1,50 @@
+name: Factory task
+description: Richiesta che la software factory può costruire (criteri GIVEN/WHEN/THEN obbligatori)
+title: "[feat] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Quando l'issue è pronta aggiungi la label **factory:ready**. Il dispatcher verifica il formato
+        in modo deterministico prima di spendere un solo token.
+
+        **Pronta** (Definition of Ready, `docs/process.md`): un solo risultato verificabile; ogni
+        criterio si può provare con un test; cosa resta fuori è scritto; nessuna decisione
+        aperta su dati, sicurezza o dipendenze (altrimenti prima una decisione in `docs/adr/`).
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Perché serve, per chi, cosa esiste già.
+    validations:
+      required: true
+  - type: input
+    id: objective
+    attributes:
+      label: Objective
+      description: "Numero dell'obiettivo di MISSION.md a cui serve questa issue (es. 1). Obbligatorio quando MISSION.md elenca gli obiettivi: una issue che non serve a nessuno di essi non parte."
+      placeholder: "1"
+  - type: textarea
+    id: ac
+    attributes:
+      label: Acceptance criteria
+      description: "Una riga per criterio, formato esatto `AC1: GIVEN ... WHEN ... THEN ...`"
+      placeholder: |
+        AC1: GIVEN the API is running WHEN I call GET /api/health THEN I receive 200 and {"status": "ok"}
+        AC2: GIVEN ... WHEN ... THEN ...
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Out of scope
+      description: Cosa NON deve essere fatto in questa issue.
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk hint
+      description: La tua stima. Il dispatcher usa il valore più alto tra questa, la label risk:* e l'intake.
+      options: [low, medium, high]
+    validations:
+      required: true

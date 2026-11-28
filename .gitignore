@@ -1,0 +1,24 @@
+# factory runtime (ledger costi, lock, worktree)
+.factory/
+.worktrees/
+# python
+__pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+# node
+node_modules/
+dist/
+frontend/coverage/
+# playwright
+frontend/e2e-results/
+frontend/e2e-report/
+# local databases (make dev-backend writes data/app.db)
+*.db
+*.db-journal
+data/
+# env
+.env
+.env.*

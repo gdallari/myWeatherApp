@@ -1,0 +1,13 @@
+# Allow-list: only what the image needs reaches the build (no .git, .env, ledger, tests).
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/app
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/coverage
+frontend/e2e
+frontend/e2e-results
+frontend/e2e-report
+**/__pycache__

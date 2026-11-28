@@ -1,0 +1,17 @@
+# Le regole della factory richiedono sempre la review del proprietario.
+/.github/        @gdallari
+/.claude/        @gdallari
+/factory/        @gdallari
+/scripts/        @gdallari
+/Makefile        @gdallari
+/CLAUDE.md       @gdallari
+/MISSION.md      @gdallari
+/FACTORY_RULES.md @gdallari
+/frontend/biome.json @gdallari
+/frontend/tsconfig.json @gdallari
+/frontend/vitest.config.ts @gdallari
+/frontend/playwright.config.ts @gdallari
+/frontend/e2e/ui-rules.ts @gdallari
+/frontend/src/test-setup.ts @gdallari
+/Dockerfile      @gdallari
+/.dockerignore   @gdallari

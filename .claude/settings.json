@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Edit(./.github/**)", "Write(./.github/**)",
+      "Edit(./.claude/**)", "Write(./.claude/**)",
+      "Edit(./factory/**)", "Write(./factory/**)",
+      "Edit(./scripts/**)", "Write(./scripts/**)",
+      "Edit(./Makefile)", "Write(./Makefile)",
+      "Edit(./CLAUDE.md)", "Write(./CLAUDE.md)",
+      "Edit(./MISSION.md)", "Write(./MISSION.md)",
+      "Edit(./FACTORY_RULES.md)", "Write(./FACTORY_RULES.md)",
+      "Edit(./frontend/biome.json)", "Write(./frontend/biome.json)",
+      "Edit(./frontend/tsconfig.json)", "Write(./frontend/tsconfig.json)",
+      "Edit(./frontend/vitest.config.ts)", "Write(./frontend/vitest.config.ts)",
+      "Edit(./frontend/playwright.config.ts)", "Write(./frontend/playwright.config.ts)",
+      "Edit(./frontend/e2e/ui-rules.ts)", "Write(./frontend/e2e/ui-rules.ts)",
+      "Edit(./frontend/src/test-setup.ts)", "Write(./frontend/src/test-setup.ts)",
+      "Edit(./Dockerfile)", "Write(./Dockerfile)",
+      "Edit(./.dockerignore)", "Write(./.dockerignore)",
+      "Read(./.env)", "Read(./.env.*)", "Edit(./.env*)", "Write(./.env*)",
+      "Bash(git push*)", "Bash(git commit*)", "Bash(git reset*)", "Bash(git checkout*)",
+      "Bash(gh *)", "Bash(curl *)", "Bash(wget *)",
+      "Bash(npm install*)", "Bash(npm i *)", "Bash(uv add*)", "Bash(pip *)",
+      "WebFetch", "WebSearch"
+    ]
+  }
+}

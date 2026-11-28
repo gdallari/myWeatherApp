@@ -1,0 +1,29 @@
+# Every update is a pull request: reviewed by a person, checked by the same CI as any change.
+# Dependency files are sensitive paths: the factory never changes them by itself.
+# Minor and patch updates of one ecosystem arrive together, a major one arrives alone.
+version: 2
+updates:
+  # The workflows pin every action to a commit: a new action version is never a silent change.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: monthly
+    groups:
+      backend:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: monthly
+    groups:
+      frontend:
+        update-types: [minor, patch]
+  # Base images of the Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly

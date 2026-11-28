@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["criteria"],
+  "properties": {
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "met", "evidence"],
+        "properties": {
+          "id": {"type": "string"},
+          "met": {"type": "boolean"},
+          "evidence": {"type": "string", "maxLength": 500}
+        }
+      }
+    }
+  }
+}

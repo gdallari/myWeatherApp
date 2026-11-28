@@ -1,0 +1,186 @@
+# Software factory configuration.
+# Everything that decides the flow lives here and in dispatcher.py (plain code, no LLM).
+# The LLM is only called inside a stage, with a fixed model, a fixed tool list and a hard budget.
+
+[billing]
+# "subscription": Claude Code reports an *equivalent* USD cost per run. The caps below still
+#                 stop each run, and the ledger tracks what you consume against your plan limits.
+# "api":          the same numbers are real money.
+mode = "subscription"
+
+[app]
+# Ports of the app's dev servers (make dev-frontend / make dev-backend), also used by the
+# dashboard's "Try the app" links and by the Vite proxy. Give each project on one machine its own.
+frontend_port = 5173
+backend_port = 8000
+# Browser tests (make gates-ui) start their own servers on these ports with a throwaway
+# database, so they never touch the dev servers or their data.
+e2e_frontend_port = 5273
+e2e_backend_port = 8100
+# Name of the env var the backend reads for its SQLite path (backend/app/db.py). The browser
+# tests set it to a new file at every run; "" = they start the app without a database.
+db_env = "APP_DB_PATH"
+
+[ui]
+# Design-system gate (scripts/ui_rules.py): files listed here are reported but do not fail.
+# Use it only for screens still to migrate to shadcn/ui; a person removes them when done.
+legacy_paths = []
+
+[project]
+# GitHub Project (Projects v2) mirroring the factory status of every issue: the built-in Status
+# field gets the dashboard columns (a Board view uses it for its columns) and the "App" field the
+# repository, in colour. number = 0 disables it. Create once with:
+#   python -m factory project setup --owner <you>
+# then in each repository: python -m factory project link  and  python -m factory project sync
+owner = ""
+number = 0
+field = "Status"
+app_field = "App"
+
+[audit]
+# Folder outside this machine where the registers (.factory/ledger.jsonl, runs.jsonl,
+# gates.jsonl) are copied after every drain, each copy chained to the previous one so that a
+# change to the past shows (make factory-export-verify). "" = no copy. The env var
+# FACTORY_EXPORT_DIR wins over this value: the folder usually differs on each machine.
+export_dir = ""
+
+[limits]
+# Issues worked at the same time by `make factory-drain` (each in its own process, worktree and
+# run slot; the daily budget is reserved per run, so parallel runs cannot overspend it together).
+# 1 = phase 1, one at a time. Raise it only when PRs are usually merged without changes
+# (roadmap, phase 3): parallel PRs that touch the same files conflict at merge time, and the
+# plan's rate limits are reached sooner.
+max_parallel = 1
+allow_high_risk = false      # phase 1-2: risk:high issues go straight to a human
+daily_budget_usd = 50.0      # never START a job whose worst case would exceed what is left today
+max_fix_attempts = 2         # gate failures -> back to the builder at most N times
+max_review_rounds = 1        # review asks for changes -> one fix round, then human
+stage_timeout_seconds = 1800 # hard wall-clock limit per stage
+max_diff_lines = 600         # bigger diffs stop before review (no PR) -> needs-human
+# --max-budget-usd is checked between turns: one run can overshoot by the cost of its last turn
+# (measured: ~0.01 USD on haiku; budget ~0.50 USD for opus with a big context). Added to every
+# run in the worst-case maths, so the worst case is a real upper bound.
+per_run_overshoot_usd = 0.50
+auto_merge = false           # phase 4 only: squash-merge risk:low PRs that pass everything
+
+[gates]
+# Deterministic quality gates: one command per CI job, the same list as GATES in the Makefile.
+# `setup` runs first and alone (installs); then the commands run at the same time. A failed
+# command goes back to the fix stage by name, with its own output.
+# Time and result of every command: .factory/gates.jsonl.
+setup = "make deps"
+commands = ["make gates-backend", "make gates-frontend", "make gates-ui"]
+# Lines of output of each failed gate fed back to the fix stage.
+feedback_tail_lines = 150
+
+[quality]
+# Minimum line coverage (%) of the unit tests, backend and frontend: below it the gate fails.
+# The Makefile reads it for pytest; frontend/vitest.config.ts carries the same number
+# (factory/tests/test_ci_config.py fails when they differ). Both files are protected paths.
+coverage_min = 80
+
+[guards]
+# Paths the factory must never change (checked on the diff, in the dispatcher AND in CI).
+protected_paths = [
+  ".github/",
+  ".claude/",
+  "factory/",
+  "scripts/",
+  "Makefile",
+  "CLAUDE.md",
+  "MISSION.md",
+  "FACTORY_RULES.md",
+  ".env",
+  # Configuration of the gates themselves: loosening it would make any change pass.
+  "frontend/biome.json",
+  "frontend/tsconfig.json",
+  "frontend/vitest.config.ts",
+  "frontend/playwright.config.ts",
+  "frontend/e2e/ui-rules.ts",
+  "frontend/src/test-setup.ts",
+  # What is built and shipped: the image of the app (the deploy scripts are in scripts/).
+  "Dockerfile",
+  ".dockerignore",
+]
+# Folders where an issue can add files but never edit or delete the ones already merged:
+# a schema migration that has run somewhere cannot change (backend/app/migrations/README.md).
+append_only_paths = ["backend/app/migrations/"]
+# Credentials written in files stop an issue and fail the CI (factory/secret_scan.py). Paths
+# listed here are skipped: only for a proven false positive, e.g. "backend/tests/fixtures/".
+secret_scan_exclude = []
+# Changes here are allowed but always need a human review (label factory:needs-human).
+sensitive_paths = [
+  "backend/pyproject.toml",
+  "backend/uv.lock",
+  "frontend/package.json",
+  "frontend/package-lock.json",
+  "frontend/vite.config.ts",
+  "frontend/components.json",
+  "frontend/src/components/ui/",
+]
+
+# --- Stages -----------------------------------------------------------------
+# model: Claude Code alias ("haiku", "sonnet", "opus", "fable") or a full model id.
+#   An alias follows the newest model of that family, so the same issue can behave and cost
+#   differently over time. The ledger records the full id that really answered ("models") and
+#   the CLI version ("cli"): copy an id from there to freeze a stage on one model.
+# budget_usd: passed as --max-budget-usd. The run stops when it reaches it.
+# Per-risk tables: key = low | medium | high.
+
+[stages.intake]
+model = "sonnet"
+budget_usd = 0.50
+tools = ["Read", "Grep", "Glob"]
+
+[stages.implement]
+tools = [
+  "Read", "Grep", "Glob", "Edit", "Write",
+  "Bash(make gates*)", "Bash(make format*)",
+  "Bash(uv run pytest*)", "Bash(uv run ruff*)", "Bash(uv run mypy*)",
+  "Bash(npm run *)", "Bash(npm test*)", "Bash(npx vitest*)",
+  "Bash(npx playwright test*)", "Bash(make gates-ui*)",
+  "Bash(ls *)", "Bash(git status*)", "Bash(git diff*)",
+]
+[stages.implement.model]
+low = "sonnet"
+medium = "sonnet"
+high = "opus"
+[stages.implement.budget_usd]
+low = 3.00
+medium = 6.00
+high = 10.00
+
+[stages.fix]
+tools = [
+  "Read", "Grep", "Glob", "Edit", "Write",
+  "Bash(make gates*)", "Bash(make format*)",
+  "Bash(uv run pytest*)", "Bash(uv run ruff*)", "Bash(uv run mypy*)",
+  "Bash(npm run *)", "Bash(npm test*)", "Bash(npx vitest*)",
+  "Bash(npx playwright test*)", "Bash(make gates-ui*)",
+  "Bash(ls *)", "Bash(git status*)", "Bash(git diff*)",
+]
+[stages.fix.model]
+low = "sonnet"
+medium = "sonnet"
+high = "opus"
+[stages.fix.budget_usd]
+low = 1.50
+medium = 2.50
+high = 4.00
+
+[stages.review]
+tools = ["Read", "Grep", "Glob"]
+[stages.review.model]
+low = "haiku"
+medium = "sonnet"
+high = "opus"
+[stages.review.budget_usd]
+low = 0.50
+medium = 1.50
+high = 3.00
+
+[stages.validate]
+# Holdout validator: sees the acceptance criteria and the diff, never the plan.
+model = "sonnet"
+budget_usd = 1.00
+tools = ["Read", "Grep", "Glob"]

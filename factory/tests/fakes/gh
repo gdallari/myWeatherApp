@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Fake `gh`: keeps issue labels/comments/PRs in a JSON file."""
+import fcntl, json, os, sys
+from pathlib import Path
+
+state_file = Path(os.environ["FAKE_GH_STATE"])
+# Parallel runs call gh at the same time: one call at a time reads and rewrites the state.
+guard = open(f"{state_file}.lock", "w")
+fcntl.flock(guard, fcntl.LOCK_EX)
+st = json.loads(state_file.read_text())
+a = sys.argv[1:]
+
+def opt_all(name):
+    return [a[i + 1] for i, x in enumerate(a) if x == name]
+
+if a[:2] == ["issue", "view"]:
+    iss = st["issues"][a[2]]
+    print(json.dumps({"number": int(a[2]), "title": iss["title"], "body": iss["body"],
+                      "state": "OPEN", "labels": [{"name": n} for n in iss["labels"]],
+                      "comments": [c if isinstance(c, dict) else
+                                   {"body": c, "authorAssociation": "OWNER"}
+                                   for c in iss.get("comments", [])]}))
+elif a[:2] == ["pr", "list"] and opt_all("--head"):
+    print(json.dumps([{"url": p.get("url", "https://github.com/fake/repo/pull/1")}
+                      for p in st.get("prs", []) if p["head"] == opt_all("--head")[0]]))
+elif a[:2] == ["pr", "list"] and opt_all("--state") == ["merged"]:
+    print(json.dumps(st.get("merged_prs", [])))
+elif a[:2] == ["pr", "list"]:
+    print(json.dumps([{"number": p.get("number", i + 1), "title": p["title"],
+                       "headRefName": p["head"],
+                       "mergeStateStatus": p.get("merge_state", "CLEAN"),
+                       "labels": [{"name": n} for n in p.get("labels", [])],
+                       "comments": [{"body": c} for c in p.get("comments", [])]}
+                      for i, p in enumerate(st.get("prs", []))]))
+elif a[:2] == ["pr", "view"]:
+    p = next(p for i, p in enumerate(st["prs"]) if str(p.get("number", i + 1)) == a[2])
+    print(json.dumps({"number": int(a[2]), "title": p["title"], "state": p.get("state", "OPEN"),
+                      "headRefName": p["head"], "headRefOid": p.get("oid", "abc"),
+                      "mergeStateStatus": p.get("merge_state", "CLEAN")}))
+elif a[0] == "api" and a[-1].endswith("/update-branch"):
+    st.setdefault("updated", []).append(a[-1].split("/")[-2])
+elif a[0] == "api" and "/branches/" in a[1]:
+    if "protected" not in st:
+        sys.exit("fake gh: branch not found")
+    print("true" if st["protected"] else "false")
+elif a[:2] == ["auth", "status"]:
+    pass
+elif a[:2] == ["label", "list"]:
+    print("\n".join(st.get("labels", [])))
+elif a[0] == "api" and "/check-runs" in a[1]:
+    print("\n".join(f"{k}\t{v}" for k, v in st.get("checks", {}).items()))
+elif a[:2] == ["pr", "comment"]:
+    st.setdefault("pr_comments", {}).setdefault(a[2], []).append(opt_all("--body")[0])
+elif a[:2] == ["pr", "edit"]:
+    st.setdefault("pr_labels", {}).setdefault(a[2], []).extend(opt_all("--add-label"))
+elif a[:2] == ["issue", "list"] and opt_all("--state") == ["all"]:
+    print(json.dumps([{"number": int(n), "title": i["title"], "state": i.get("state", "OPEN"),
+                       "url": f"https://github.com/fake/repo/issues/{n}",
+                       "updatedAt": i.get("updatedAt", "2026-01-01T00:00:00Z"),
+                       "labels": [{"name": l} for l in i["labels"]]}
+                      for n, i in st["issues"].items()]))
+elif a[:2] == ["issue", "list"]:
+    print(json.dumps([{"number": int(n), "createdAt": i.get("createdAt", "2026-01-01")}
+                      for n, i in st["issues"].items() if "factory:ready" in i["labels"]]))
+elif a[:2] == ["issue", "edit"]:
+    iss = st["issues"][a[2]]
+    iss["labels"] = [l for l in iss["labels"] if l not in opt_all("--remove-label")]
+    iss["labels"] += [l for l in opt_all("--add-label") if l not in iss["labels"]]
+elif a[:2] == ["issue", "comment"]:
+    st["issues"][a[2]].setdefault("comments", []).append(opt_all("--body")[0])
+elif a[:2] == ["pr", "create"]:
+    st.setdefault("prs", []).append({"head": opt_all("--head")[0], "title": opt_all("--title")[0],
+                                     "body": opt_all("--body")[0], "labels": opt_all("--label")})
+    print(f"https://github.com/fake/repo/pull/{len(st['prs'])}")
+elif a[:2] == ["pr", "merge"]:
+    st.setdefault("merged", []).append(a[2])
+else:
+    sys.exit(f"fake gh: unsupported {a}")
+state_file.write_text(json.dumps(st))

@@ -1,0 +1,65 @@
+name: release
+# A version goes to production. Started by the tag that `make release VERSION=X.Y.Z` creates,
+# or by hand with an existing version: that is the rollback (Actions > release > Run workflow).
+# The image is the one built for that commit by deliver.yml: it only gets the version name.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Existing version to put in production again, e.g. v1.2.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.promote.outputs.image }}
+      commit: ${{ steps.promote.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.version || github.ref }}
+      - if: vars.SIGN_IMAGE == 'true'
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - id: promote
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIGN_IMAGE: ${{ vars.SIGN_IMAGE }}
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: bash scripts/promote-image.sh "$VERSION"
+
+  production:
+    # The approval is the protection rule of the `production` environment
+    # (scripts/setup-environments.sh): the job waits until the named person approves.
+    needs: promote
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.version || github.ref }}
+      - env:
+          IMAGE: ${{ needs.promote.outputs.image }}
+        run: bash scripts/deploy.sh production "$IMAGE"
+      - env:
+          APP_URL: ${{ vars.APP_URL }}
+          COMMIT: ${{ needs.promote.outputs.commit }}
+        run: bash scripts/verify-deploy.sh "$APP_URL" "$COMMIT"
