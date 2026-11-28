@@ -11,12 +11,12 @@ mode = "subscription"
 [app]
 # Ports of the app's dev servers (make dev-frontend / make dev-backend), also used by the
 # dashboard's "Try the app" links and by the Vite proxy. Give each project on one machine its own.
-frontend_port = 5173
-backend_port = 8000
+frontend_port = 5174
+backend_port = 8001
 # Browser tests (make gates-ui) start their own servers on these ports with a throwaway
 # database, so they never touch the dev servers or their data.
-e2e_frontend_port = 5273
-e2e_backend_port = 8100
+e2e_frontend_port = 5274
+e2e_backend_port = 8101
 # Name of the env var the backend reads for its SQLite path (backend/app/db.py). The browser
 # tests set it to a new file at every run; "" = they start the app without a database.
 db_env = "APP_DB_PATH"
